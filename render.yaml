@@ -1,0 +1,30 @@
+# Render Blueprint (Infrastructure as Code): веб-сервіс ЛР 1 + керована PostgreSQL.
+# Dashboard → New → Blueprint → вибрати цей репозиторій. Документація: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: cloudtasks
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: lab1
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cloudtasks-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+
+databases:
+  - name: cloudtasks-db
+    plan: free
+    region: frankfurt
+    databaseName: cloudtasks
+    user: cloudtasks
+    ipAllowList: []   # лише приватна мережа Render: з інтернету БД недоступна
