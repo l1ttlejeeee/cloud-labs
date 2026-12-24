@@ -8,5 +8,6 @@
 | ЛР 2 | Розробка застосунку з використанням контейнерів | [`lab2/`](lab2/) |
 | ЛР 3 | Порівняння монолітної та мікросервісної архітектури | [`lab3/`](lab3/) |
 | ЛР 4 | Використання сучасних інструментальних засобів для керування хмарними ресурсами | [`lab4/`](lab4/) |
+| Проєкт | CloudTasks Teams: спільні дошки задач з оновленнями в реальному часі | [`project/`](project/) |
 
-`render.yaml` у корені — Render Blueprint ЛР 1, `lab2/render.yaml` — ЛР 2, `lab3/render.yaml` — ЛР 3.
+`render.yaml` у корені — Render Blueprint ЛР 1, `lab2/render.yaml` — ЛР 2, `lab3/render.yaml` — ЛР 3, `project/render.yaml` — проєкт.

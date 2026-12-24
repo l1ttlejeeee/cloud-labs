@@ -1,0 +1,69 @@
+# Навчальний проєкт: тести (SQLite; PostgreSQL + Redis) і наскрізна перевірка стека
+# з двома репліками: події WebSocket мають доходити до клієнтів обох реплік.
+name: project-cloudtasks-teams
+
+on:
+  push:
+    paths: ["project/**", ".github/workflows/project.yml"]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: pytest
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_DB: test, POSTGRES_USER: test, POSTGRES_PASSWORD: test}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    defaults:
+      run: {working-directory: project}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements-dev.txt
+      - name: pytest (SQLite, брокер у пам'яті)
+        run: pytest -v -W error
+      - name: pytest (PostgreSQL + Redis, дві репліки)
+        env:
+          TEST_DATABASE_URL: postgresql://test:test@localhost:5432/test
+          TEST_REDIS_URL: redis://localhost:6379/0
+        run: pytest -v -W error
+
+  e2e:
+    name: docker compose (2 репліки + nginx + PostgreSQL + Redis)
+    needs: tests
+    runs-on: ubuntu-latest
+    defaults:
+      run: {working-directory: project}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - name: Запуск стека
+        run: |
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+          docker compose up -d --build --wait
+          docker compose ps
+          docker image ls cloudtasks-teams --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+      - name: Події між репліками (WebSocket + Redis pub/sub)
+        run: |
+          pip install -q websockets
+          python scripts/e2e.py http://localhost:8090
+      - name: Робота без Redis
+        run: |
+          docker compose stop redis
+          sleep 2
+          curl -s localhost:8090/health; echo
+          docker compose start redis
+      - name: Журнали
+        if: always()
+        run: docker compose logs --tail 30 app lb
