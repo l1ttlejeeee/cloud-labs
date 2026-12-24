@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CloudTasks Teams</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☁</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="#" id="home"><span>☁</span> CloudTasks <b>Teams</b></a>
+    <div class="who" id="who" hidden>
+      <span class="avatar" id="me-avatar"></span><span id="me-name"></span>
+      <button class="ghost" id="logout">Вийти</button>
+    </div>
+  </header>
+
+  <!-- Вхід / реєстрація -->
+  <main id="auth" class="auth" hidden>
+    <section class="auth-card card">
+      <h1>Спільні дошки задач</h1>
+      <p class="muted">Плануйте роботу команди: зміни бачать усі учасники одразу, без оновлення сторінки.</p>
+      <div class="tabs">
+        <button class="tab active" data-mode="login">Вхід</button>
+        <button class="tab" data-mode="register">Реєстрація</button>
+      </div>
+      <form id="auth-form">
+        <label id="name-field" hidden>Ім'я <input name="name" maxlength="80" autocomplete="name"></label>
+        <label>Email <input name="email" type="email" required autocomplete="email"></label>
+        <label>Пароль <input name="password" type="password" minlength="8" required autocomplete="current-password"></label>
+        <button class="primary" id="auth-submit">Увійти</button>
+        <p class="error" id="auth-error" role="alert"></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- Список дошок -->
+  <main id="boards" class="page" hidden>
+    <div class="page-head">
+      <h1>Мої дошки</h1>
+      <form id="new-board" class="inline">
+        <input name="name" placeholder="Назва нової дошки" maxlength="100" required>
+        <button class="primary">Створити</button>
+      </form>
+    </div>
+    <div id="board-list" class="board-grid"></div>
+    <p id="no-boards" class="empty" hidden>Дошок ще немає. Створіть першу або попросіть колегу додати вас до своєї.</p>
+  </main>
+
+  <!-- Дошка -->
+  <main id="board" class="board-page" hidden>
+    <div class="board-head">
+      <div>
+        <button class="ghost back" id="back">← Дошки</button>
+        <h1 id="board-name"></h1>
+        <p class="muted" id="board-desc"></p>
+      </div>
+      <div class="board-tools">
+        <div class="members" id="members"></div>
+        <button class="ghost" id="invite-btn" hidden>+ Учасник</button>
+        <span class="live" id="live" title="Стан з'єднання"><i></i><span>з'єднання…</span></span>
+      </div>
+    </div>
+    <div class="filters">
+      <input id="search" placeholder="Пошук задач…">
+      <label class="check"><input type="checkbox" id="mine"> Лише мої</label>
+      <button class="ghost" id="activity-btn">Журнал дій</button>
+    </div>
+    <div class="board-body">
+      <div class="columns" id="columns"></div>
+      <aside class="activity card" id="activity" hidden>
+        <h2>Журнал дій</h2>
+        <ol id="activity-list"></ol>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Картка задачі -->
+  <dialog id="task-dialog">
+    <form method="dialog" id="task-form" class="task-form">
+      <div class="dlg-head">
+        <input name="title" class="title-input" maxlength="200" required>
+        <button class="ghost close" value="cancel" formnovalidate aria-label="Закрити">✕</button>
+      </div>
+      <div class="grid2">
+        <label>Статус <select name="status"></select></label>
+        <label>Пріоритет <select name="priority"></select></label>
+        <label>Виконавець <select name="assignee_id"></select></label>
+        <label>Термін <input name="due_date" type="date"></label>
+      </div>
+      <label>Опис <textarea name="description" rows="4" maxlength="4000" placeholder="Подробиці задачі…"></textarea></label>
+      <div class="dlg-actions">
+        <button type="button" class="danger" id="delete-task">Видалити</button>
+        <span class="muted small" id="task-meta"></span>
+        <button class="primary" value="save" id="save-task">Зберегти</button>
+      </div>
+      <h3>Коментарі</h3>
+      <ol class="comments" id="comments"></ol>
+      <div class="inline">
+        <input id="comment-input" placeholder="Написати коментар…" maxlength="2000">
+        <button type="button" class="primary" id="comment-send">Надіслати</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="invite-dialog">
+    <form method="dialog" class="task-form" id="invite-form">
+      <h3>Додати учасника</h3>
+      <p class="muted small">Користувач має бути зареєстрований у CloudTasks Teams.</p>
+      <label>Email <input name="email" type="email" required></label>
+      <p class="error" id="invite-error"></p>
+      <div class="dlg-actions">
+        <button class="ghost" value="cancel" formnovalidate>Скасувати</button>
+        <button class="primary" value="ok">Додати</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <footer class="muted small">CloudTasks Teams · <a href="/docs">API</a> · <span id="health">…</span></footer>
+  <script src="/app.js"></script>
+</body>
+</html>

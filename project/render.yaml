@@ -1,0 +1,24 @@
+# Render Blueprint навчального проєкту CloudTasks Teams.
+# DATABASE_URL — Internal Database URL бази cloudtasks-db (з ЛР 1), REDIS_URL — Internal URL
+# сервісу Key Value cloudtasks-kv (з ЛР 2); обидва вводяться під час створення Blueprint.
+services:
+  - type: web
+    name: cloudtasks-uchenyk-teams
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./project
+    dockerfilePath: ./project/Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths: ["project/**"]
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: DB_SCHEMA
+        value: teams
+      - key: JWT_SECRET
+        generateValue: true
