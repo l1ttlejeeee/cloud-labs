@@ -19,6 +19,12 @@ spec:
     metadata: {labels: {app: tasks}}
     spec:
       terminationGracePeriodSeconds: 20
+      initContainers:
+        # Чекаємо готовності PostgreSQL, щоб сервіс не перезапускався під час першого старту.
+        - name: wait-for-db
+          image: postgres:17-alpine
+          command: ["sh", "-c", "until pg_isready -h db -p 5432; do sleep 1; done"]
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 32Mi}}
       containers:
         - name: tasks
           image: cloudtasks-tasks:3.1.0

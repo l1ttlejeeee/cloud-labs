@@ -72,7 +72,7 @@ sampler() {
 sampler & SAMPLER=$!
 T_LOAD_FROM=$(ms)
 k6 run -q -e MODE=ramp -e OUT_DIR="$OUT" bench/load.js | tee "$OUT/k6-ramp.txt" || true
-sleep 30
+sleep 60   # спостерігаємо зменшення кількості подів після навантаження
 T_LOAD_TO=$(ms)
 kill $SAMPLER; wait $SAMPLER 2>/dev/null || true
 $K describe hpa tasks | sed -n '/Events:/,$p' | tee "$OUT/hpa-events.txt"
@@ -93,6 +93,7 @@ sleep 15
   echo "$(date +%T) rollout undo"
   $K rollout undo deploy/tasks
   $K rollout status deploy/tasks --timeout 180s
+  $K annotate deploy/tasks kubernetes.io/change-cause="rollback to tasks 3.1.0" --overwrite
   echo "$(date +%T) done"
 } 2>&1 | tee "$OUT/rollout.txt"
 wait $K6 || true
@@ -114,7 +115,7 @@ step "Дані Prometheus"
 psvc=$(kubectl -n monitoring get svc -l app=kube-prometheus-stack-prometheus -o jsonpath='{.items[0].metadata.name}')
 kubectl -n monitoring port-forward "svc/$psvc" 9090:9090 >/dev/null 2>&1 & PF=$!
 sleep 3
-q() { curl -s --get localhost:9090/api/v1/query --data-urlencode "query=$1" | python3 -c 'import sys,json; r=json.load(sys.stdin)["data"]["result"]; print("\n".join(f"  {x[\"metric\"]} = {x[\"value\"][1]}" for x in r) or "  —")'; }
+q() { python3 scripts/promq.py "$1" || true; }
 { echo "Цілі збору метрик (up):"; q "up{namespace=\"$NS\"}"
   echo "Усього запитів за сервісом:"; q "sum by (service) (http_requests_total{namespace=\"$NS\"})"
   echo "Максимум подів tasks за 20 хв:"; q "max_over_time(kube_horizontalpodautoscaler_status_current_replicas{namespace=\"$NS\",horizontalpodautoscaler=\"tasks\"}[20m])"
