@@ -9,7 +9,7 @@ envVarGroups:
       - key: INTERNAL_TOKEN      # для внутрішніх запитів auth → tasks
         generateValue: true
       - key: ADMIN_EMAIL
-        value: admin@cloudtasks.dev
+        value: admin-lab3@cloudtasks.dev
 
 services:
   # ---------------- моноліт
@@ -32,7 +32,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: ADMIN_EMAIL
-        value: admin@cloudtasks.dev
+        value: admin-lab3@cloudtasks.dev
 
   # ---------------- мікросервіси
   - type: web
