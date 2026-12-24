@@ -1,0 +1,62 @@
+# Маршрутизація API-шлюзу. Змінні ${...} підставляє офіційний образ nginx під час старту.
+
+map $http_x_forwarded_proto $fwd_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+# Docker DNS повертає адреси всіх реплік сервісу — запити розподіляються по колу.
+upstream auth  { server ${AUTH_UPSTREAM};  keepalive 32; }
+upstream tasks { server ${TASKS_UPSTREAM}; keepalive 32; }
+
+server {
+    listen ${PORT};
+    server_tokens off;
+    root /usr/share/nginx/html;
+    client_max_body_size 64k;
+    gzip on;
+    gzip_types text/css application/javascript application/json;
+    add_header X-Content-Type-Options nosniff always;
+
+    location = /nginx-health { access_log off; default_type text/plain; return 200 "ok\n"; }
+
+    # --- auth-service: користувачі, токени, адміністрування
+    location ~ ^/api/(auth|admin)/ {
+        set $up_host ${AUTH_HOST};
+        proxy_pass ${UPSTREAM_SCHEME}://auth;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+    location ~ ^/(docs/auth|openapi/auth\.json)$ {
+        set $up_host ${AUTH_HOST};
+        proxy_pass ${UPSTREAM_SCHEME}://auth;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+    location = /health {
+        set $up_host ${AUTH_HOST};
+        proxy_pass ${UPSTREAM_SCHEME}://auth;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+
+    # --- tasks-service: задачі
+    location ~ ^/api/tasks(/|$) {
+        set $up_host ${TASKS_HOST};
+        proxy_pass ${UPSTREAM_SCHEME}://tasks;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+    location ~ ^/(docs/tasks|openapi/tasks\.json)$ {
+        set $up_host ${TASKS_HOST};
+        proxy_pass ${UPSTREAM_SCHEME}://tasks;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+    location = /health/tasks {
+        set $up_host ${TASKS_HOST};
+        proxy_pass ${UPSTREAM_SCHEME}://tasks/health;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+
+    location = /docs { return 302 /docs/auth; }
+    # Внутрішні ендпоінти сервісів назовні не публікуються.
+    location ^~ /internal/ { return 404; }
+
+    location / { try_files $uri $uri/ /index.html; expires 5m; }
+}
