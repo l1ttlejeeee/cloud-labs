@@ -1,0 +1,12 @@
+{
+  "mode": "steady",
+  "requests": 5022,
+  "rps": 50.1,
+  "failed": 0,
+  "failed_rate": 0,
+  "p50_ms": 3.4,
+  "p95_ms": 4.8,
+  "p99_ms": 7.2,
+  "max_ms": 50.7,
+  "dropped": 0
+}

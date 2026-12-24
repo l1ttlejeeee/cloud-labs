@@ -1,0 +1,23 @@
+NAME                      READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                     SELECTOR
+deployment.apps/auth      1/1     1            1           24s   auth         cloudtasks-auth:3.1.0      app=auth
+deployment.apps/gateway   1/1     1            1           24s   nginx        cloudtasks-gateway:3.1.0   app=gateway
+deployment.apps/tasks     1/1     1            1           24s   tasks        cloudtasks-tasks:3.1.0     app=tasks
+
+NAME                  READY   AGE   CONTAINERS   IMAGES
+statefulset.apps/db   1/1     24s   postgres     postgres:17-alpine
+
+NAME              TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE   SELECTOR
+service/auth      ClusterIP   10.96.49.46     <none>        8000/TCP         24s   app=auth
+service/db        ClusterIP   10.96.254.108   <none>        5432/TCP         24s   app=db
+service/gateway   NodePort    10.96.49.219    <none>        8080:30080/TCP   24s   app=gateway
+service/tasks     ClusterIP   10.96.119.36    <none>        8000/TCP         24s   app=tasks
+
+NAME                                        REFERENCE          TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/auth    Deployment/auth    cpu: <unknown>/60%   1         3         1          24s
+horizontalpodautoscaler.autoscaling/tasks   Deployment/tasks   cpu: <unknown>/60%   1         6         1          24s
+
+NAME                         READY   STATUS    RESTARTS   AGE   IP            NODE                       NOMINATED NODE   READINESS GATES
+pod/auth-54fcd944b6-hpskh    1/1     Running   0          24s   10.244.0.13   cloudtasks-control-plane   <none>           <none>
+pod/db-0                     1/1     Running   0          24s   10.244.0.17   cloudtasks-control-plane   <none>           <none>
+pod/gateway-66b88674-k6lk2   1/1     Running   0          24s   10.244.0.14   cloudtasks-control-plane   <none>           <none>
+pod/tasks-7976574f9-2zlxf    1/1     Running   0          24s   10.244.0.15   cloudtasks-control-plane   <none>           <none>

@@ -1,0 +1,9 @@
+Цілі збору метрик (up):
+  job=tasks, pod=tasks-7976574f9-kcs8w, service=tasks: 1
+  job=tasks, pod=tasks-7976574f9-2tq24, service=tasks: 1
+  job=auth, pod=auth-54fcd944b6-rzm5r, service=auth: 1
+Запитів за останні 20 хв за сервісом:
+  service=auth: 1.0083333333333333
+  service=tasks: 44033.35447359691
+Максимум подів tasks за 20 хв:
+  horizontalpodautoscaler=tasks, job=kube-state-metrics, pod=monitoring-kube-state-metrics-b896d647c-9vbp7, service=monitoring-kube-state-metrics: 5

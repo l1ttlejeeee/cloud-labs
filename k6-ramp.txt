@@ -1,0 +1,12 @@
+{
+  "mode": "ramp",
+  "requests": 39120,
+  "rps": 88.9,
+  "failed": 0,
+  "failed_rate": 0,
+  "p50_ms": 3,
+  "p95_ms": 4.7,
+  "p99_ms": 6.7,
+  "max_ms": 60.3,
+  "dropped": 0
+}
