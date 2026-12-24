@@ -82,3 +82,11 @@ def test_health_and_docs(client):
     assert client.get("/docs/auth").status_code == 200
     assert client.get("/openapi/auth.json").json()["info"]["title"] == "CloudTasks — auth-service"
     assert client.get("/api/tasks").status_code == 404
+
+
+def test_prometheus_metrics(client):
+    client.get("/health")
+    client.get("/api/auth/me")
+    body = client.get("/metrics").text
+    assert 'http_requests_total{method="GET",route="/api/auth/me",service="auth",status="401"}' in body
+    assert "http_request_duration_seconds_bucket" in body and 'route="/health"' not in body

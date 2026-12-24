@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from . import models  # noqa: F401
 from .config import Settings
 from .db import init_schema, make_engine
+from .metrics import instrument
 from .routers import admin, auth
 from .tasks_client import TasksClient
 
@@ -34,6 +35,8 @@ def create_app(settings: Settings | None = None, tasks_client=None) -> FastAPI:
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker(engine, expire_on_commit=False)
     app.state.tasks_client = tasks_client or TasksClient(settings)
+
+    instrument(app, "auth")
 
     @app.middleware("http")
     async def served_by(request: Request, call_next):

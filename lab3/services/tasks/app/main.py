@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from . import models  # noqa: F401
 from .config import Settings
 from .db import init_schema, make_engine
+from .metrics import instrument
 from .routers import internal, tasks
 
 VERSION = "3.0.0"
@@ -32,6 +33,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   description="Лабораторна робота 3: сервіс задач.")
     app.state.settings = settings
     app.state.sessionmaker = sessionmaker(engine, expire_on_commit=False)
+
+    instrument(app, "tasks")
 
     @app.middleware("http")
     async def served_by(request: Request, call_next):

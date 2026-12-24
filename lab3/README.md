@@ -30,8 +30,8 @@ docker compose -f compose.micro.yaml up -d --build      # http://localhost:8082
 
 ```bash
 cd monolith && pip install -r requirements-dev.txt && pytest      # 11 тестів
-cd services/auth && pytest                                         # 9 тестів, сервіс задач підмінено
-cd services/tasks && pytest                                        # 7 тестів, токени генеруються в тесті
+cd services/auth && pytest                                         # 10 тестів, сервіс задач підмінено
+cd services/tasks && pytest                                        # 8 тестів, токени генеруються в тесті
 ```
 
 `TEST_DATABASE_URL=postgresql://…` — прогін на PostgreSQL.

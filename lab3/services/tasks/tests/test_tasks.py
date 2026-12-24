@@ -73,3 +73,11 @@ def test_health_and_docs(client):
     assert h["status"] == "ok" and h["service"] == "tasks"
     assert client.get("/docs/tasks").status_code == 200
     assert client.get("/api/auth/me").status_code == 404
+
+
+def test_prometheus_metrics(client):
+    client.get("/health")
+    client.get("/api/tasks")
+    body = client.get("/metrics").text
+    assert 'http_requests_total{method="GET",route="/api/tasks",service="tasks",status="401"}' in body
+    assert "http_request_duration_seconds_bucket" in body and 'route="/health"' not in body
