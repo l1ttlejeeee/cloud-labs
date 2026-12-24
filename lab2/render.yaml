@@ -1,0 +1,51 @@
+# Render Blueprint ЛР 2: два Docker-контейнери (web + api) і керований Redis (Key Value).
+# Створення: Dashboard → New → Blueprint → репозиторій cloud-labs → Blueprint Path: lab2/render.yaml
+# База даних — наявна безкоштовна Render Postgres з ЛР 1 (у робочому просторі дозволена лише одна).
+services:
+  - type: web
+    name: cloudtasks-uchenyk-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./lab2/api
+    dockerfilePath: ./lab2/api/Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL        # Internal Database URL бази cloudtasks-db (вставляється вручну)
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cloudtasks-kv
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+
+  - type: web
+    name: cloudtasks-uchenyk-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./lab2/web
+    dockerfilePath: ./lab2/web/Dockerfile
+    healthCheckPath: /nginx-health
+    autoDeployTrigger: commit
+    envVars:
+      # Безкоштовні веб-сервіси не приймають трафік приватної мережі Render,
+      # тому шлюз звертається до API за публічною HTTPS-адресою.
+      - key: API_UPSTREAM_HOST
+        value: cloudtasks-uchenyk-api.onrender.com:443
+      - key: API_HOST
+        value: cloudtasks-uchenyk-api.onrender.com
+      - key: API_SCHEME
+        value: https
+
+  - type: keyvalue
+    name: cloudtasks-kv
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []   # лише приватна мережа Render
