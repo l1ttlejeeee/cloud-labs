@@ -142,11 +142,15 @@ $("#next").addEventListener("click", () => { offset += PAGE; loadTasks(); });
 
 // ---------- адміністрування ----------
 async function loadAdmin() {
-  const [s, users] = await Promise.all([api("/api/admin/stats"), api("/api/admin/users")]);
-  $("#stats").innerHTML = [["Користувачів", s.users], ["Задач", s.tasks],
-    ...Object.entries(s.by_status).map(([k, v]) => [STATUS[k], v])]
-    .map(([k, v]) => `<div class="stat card"><b>${v}</b><span>${k}</span></div>`).join("");
-  $("#users").innerHTML = users.map((u) => `<tr><td>${u.id}</td><td>${esc(u.email)}</td><td>${u.role}</td>
+  // allSettled: якщо один із сервісів недоступний, решта даних усе одно показується.
+  const [s, users] = await Promise.allSettled([api("/api/admin/stats"), api("/api/admin/users")]);
+  $("#stats").innerHTML = s.status === "fulfilled"
+    ? [["Користувачів", s.value.users], ["Задач", s.value.tasks],
+       ...Object.entries(s.value.by_status).map(([k, v]) => [STATUS[k], v])]
+        .map(([k, v]) => `<div class="stat card"><b>${v}</b><span>${k}</span></div>`).join("")
+    : `<div class="stat card"><b>—</b><span>${esc(s.reason.message)}</span></div>`;
+  if (users.status === "rejected") throw users.reason;
+  $("#users").innerHTML = users.value.map((u) => `<tr><td>${u.id}</td><td>${esc(u.email)}</td><td>${u.role}</td>
     <td>${u.task_count ?? "—"}</td><td>${new Date(u.created_at).toLocaleString("uk-UA")}</td></tr>`).join("");
 }
 

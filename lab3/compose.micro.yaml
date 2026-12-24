@@ -1,12 +1,11 @@
 # Мікросервісна версія: API-шлюз (nginx) + auth-service + tasks-service + PostgreSQL,
 # у якій кожен сервіс має власну схему і власну роль БД без доступу до чужих даних.
+# Бюджет CPU за замовчуванням: auth 0,4 + tasks 0,4 + шлюз 0,2 = 1 CPU (як у моноліту);
+# AUTH_CPUS і TASKS_CPUS дозволяють перерозподілити його між сервісами.
 # Запуск: docker compose -f compose.micro.yaml up -d --build  → http://localhost:8082
 name: cloudtasks-micro
 
 x-service: &service
-  deploy:
-    resources:
-      limits: {cpus: "0.4", memory: 256M}
   read_only: true
   restart: unless-stopped
   tmpfs: [/tmp]
@@ -44,6 +43,9 @@ services:
       TASKS_URL: http://tasks:8000
     depends_on:
       db: {condition: service_healthy}
+    deploy:
+      resources:
+        limits: {cpus: "${AUTH_CPUS:-0.4}", memory: 256M}
 
   tasks:
     <<: *service
@@ -56,6 +58,9 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
     depends_on:
       db: {condition: service_healthy}
+    deploy:
+      resources:
+        limits: {cpus: "${TASKS_CPUS:-0.4}", memory: 256M}
 
   gateway:
     build: {context: ., dockerfile: services/gateway/Dockerfile}

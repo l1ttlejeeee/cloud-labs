@@ -22,6 +22,8 @@ services:
     dockerfilePath: ./lab3/monolith/Dockerfile
     healthCheckPath: /health
     autoDeployTrigger: commit
+    buildFilter:
+      paths: ["lab3/**"]
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -42,6 +44,8 @@ services:
     dockerfilePath: ./lab3/services/gateway/Dockerfile
     healthCheckPath: /nginx-health
     autoDeployTrigger: commit
+    buildFilter:
+      paths: ["lab3/**"]
     envVars:
       # Безкоштовні сервіси Render не приймають трафік приватної мережі,
       # тому шлюз звертається до сервісів за їхніми публічними HTTPS-адресами.
@@ -65,6 +69,8 @@ services:
     dockerfilePath: ./lab3/services/auth/Dockerfile
     healthCheckPath: /health
     autoDeployTrigger: commit
+    buildFilter:
+      paths: ["lab3/**"]
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -85,6 +91,8 @@ services:
     dockerfilePath: ./lab3/services/tasks/Dockerfile
     healthCheckPath: /health
     autoDeployTrigger: commit
+    buildFilter:
+      paths: ["lab3/**"]
     envVars:
       - key: DATABASE_URL
         sync: false

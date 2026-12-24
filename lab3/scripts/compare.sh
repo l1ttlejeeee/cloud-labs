@@ -107,11 +107,22 @@ auth_hdr() { echo "Authorization: Bearer $1"; }
   $MICRO start auth >/dev/null 2>&1; wait_ok "$MICRO_URL/health" >/dev/null
 } | tee "$OUT/failure-micro.txt"
 
-step "Мікросервіси: масштабування лише tasks-service (×2)"
-$MICRO up -d --no-recreate --scale tasks=2 tasks >/dev/null 2>&1; wait_ok "$MICRO_URL/health/tasks" >/dev/null
-docker compose -f compose.micro.yaml restart gateway >/dev/null 2>&1; wait_ok "$MICRO_URL/health" >/dev/null   # nginx перечитує DNS
-for _ in $(seq 1 6); do curl -s -D- -o /dev/null -H "$(auth_hdr "$U")" "$MICRO_URL/api/tasks" | grep -i x-served-by; done | tee "$OUT/scale-balance.txt"
-k6run "$MICRO_URL" microservices-tasks-x2 -e SCENARIOS=list,get,create,mixed,login
+step "Мікросервіси: перерозподіл того самого бюджету (auth 0,1 + tasks 0,7 + шлюз 0,2)"
+AUTH_CPUS=0.1 TASKS_CPUS=0.7 $MICRO up -d auth tasks >/dev/null 2>&1
+wait_healthy() { for _ in $(seq 1 60); do [ "$($MICRO ps "$1" --format '{{.Health}}' | grep -c healthy)" -ge "$2" ] && break; sleep 1; done; }
+wait_healthy auth 1; wait_healthy tasks 1
+$MICRO restart gateway >/dev/null 2>&1; wait_ok "$MICRO_URL/health" >/dev/null
+docker inspect -f '{{.Name}} cpus={{.HostConfig.NanoCpus}}' $($MICRO ps -q auth tasks) | sed 's#^/##' | tee "$OUT/rebalance-cpus.txt"
+k6run "$MICRO_URL" microservices-rebalanced -e SCENARIOS=list,get,create,mixed
+
+step "Мікросервіси: масштабування лише tasks-service (×2, по 0,4 CPU)"
+$MICRO up -d auth tasks >/dev/null 2>&1                      # повертаємо ліміти за замовчуванням
+$MICRO up -d --no-recreate --scale tasks=2 tasks >/dev/null 2>&1
+wait_healthy tasks 2
+$MICRO restart gateway >/dev/null 2>&1; wait_ok "$MICRO_URL/health" >/dev/null   # nginx перечитує DNS
+sleep 2
+for _ in $(seq 1 8); do curl -s -D- -o /dev/null -H "$(auth_hdr "$U")" "$MICRO_URL/api/tasks" | grep -i x-served-by | tr -d '\r'; done | sort | uniq -c | tee "$OUT/scale-balance.txt"
+k6run "$MICRO_URL" microservices-tasks-x2 -e SCENARIOS=list,get,create,mixed
 stats cloudtasks-micro | tee "$OUT/stats-scaled-micro.txt"
 $MICRO down -v >/dev/null 2>&1
 
