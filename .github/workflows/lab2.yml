@@ -1,0 +1,73 @@
+# ЛР 2: тести API і перевірка контейнерного стека на сервері GitHub Actions.
+name: lab2-containers
+
+on:
+  push:
+    paths: ["lab2/**", ".github/workflows/lab2.yml"]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: pytest (PostgreSQL + Redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_DB: test, POSTGRES_USER: test, POSTGRES_PASSWORD: test}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    defaults:
+      run: {working-directory: lab2/api}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements-dev.txt
+      - name: pytest
+        env:
+          TEST_DATABASE_URL: postgresql://test:test@localhost:5432/test
+          TEST_REDIS_URL: redis://localhost:6379/1
+        run: pytest -v -W error
+
+  compose:
+    name: docker compose (web, api x2, migrate, db, redis)
+    needs: tests
+    runs-on: ubuntu-latest
+    defaults:
+      run: {working-directory: lab2}
+    steps:
+      - uses: actions/checkout@v4
+      - name: .env з випадковими секретами
+        run: |
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+      - name: Збирання образів
+        run: docker compose build
+      - name: Запуск стека
+        run: docker compose up -d
+      - name: Стан контейнерів
+        run: |
+          for _ in $(seq 1 60); do
+            [ "$(docker compose ps api --format '{{.Health}}' | grep -c healthy)" -ge 2 ] && \
+            [ "$(docker compose ps web --format '{{.Health}}')" = healthy ] && break
+            sleep 2
+          done
+          docker compose ps -a
+          docker image ls --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}' | grep -E 'cloudtasks|REPOSITORY'
+          docker compose logs migrate
+      - name: Перевірки (smoke.sh)
+        run: ./scripts/smoke.sh
+      - name: Ресурси
+        if: always()
+        run: docker stats --no-stream
+      - name: Журнали
+        if: always()
+        run: docker compose logs --tail 40 web api
+      - name: Зупинка
+        if: always()
+        run: docker compose down -v

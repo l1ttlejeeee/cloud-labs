@@ -38,6 +38,16 @@ docker compose ps             # усі сервіси healthy, migrate — Exite
 
 Відкрийте http://localhost:8080. Email із `ADMIN_EMAIL` отримує роль admin.
 
+Автоматична перевірка запущеного стека (балансування, кеш, захист від підбору пароля,
+обмеження частоти в nginx, відмова репліки, недоступність Redis):
+
+```bash
+./scripts/smoke.sh
+```
+
+Те саме виконує GitHub Actions (`.github/workflows/lab2.yml`) на кожен push у `lab2/`:
+спершу pytest із PostgreSQL і Redis, потім `docker compose up` і `smoke.sh`.
+
 Корисні команди:
 
 ```bash
