@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CloudTasks</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">☁</span> CloudTasks</div>
+    <div id="who" class="who" hidden>
+      <span id="who-email"></span>
+      <span id="who-role" class="badge"></span>
+      <button id="logout" class="ghost">Вийти</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Вхід / реєстрація -->
+    <section id="auth" class="card narrow">
+      <div class="tabs">
+        <button class="tab active" data-mode="login">Вхід</button>
+        <button class="tab" data-mode="register">Реєстрація</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <label>Email <input name="email" type="email" autocomplete="email" required></label>
+        <label>Пароль <input name="password" type="password" minlength="8" autocomplete="current-password" required></label>
+        <button type="submit" id="auth-submit">Увійти</button>
+        <p id="auth-error" class="error" role="alert"></p>
+      </form>
+      <p class="hint">Пароль — щонайменше 8 символів. Дані зберігаються в PostgreSQL у хмарі.</p>
+    </section>
+
+    <!-- Робоча область -->
+    <section id="app" hidden>
+      <nav class="tabs wide">
+        <button class="tab active" data-view="tasks">Мої задачі</button>
+        <button class="tab" data-view="admin" id="admin-tab" hidden>Адміністрування</button>
+      </nav>
+
+      <div id="view-tasks">
+        <form id="task-form" class="card row">
+          <input name="title" placeholder="Нова задача…" maxlength="200" required>
+          <select name="priority" title="Пріоритет">
+            <option value="low">Низький</option>
+            <option value="medium" selected>Середній</option>
+            <option value="high">Високий</option>
+          </select>
+          <input name="due_date" type="date" title="Термін">
+          <button type="submit">Додати</button>
+        </form>
+
+        <div class="filters">
+          <input id="search" placeholder="Пошук…" maxlength="100">
+          <select id="filter-status">
+            <option value="">Усі статуси</option>
+            <option value="todo">До виконання</option>
+            <option value="in_progress">У роботі</option>
+            <option value="done">Виконано</option>
+          </select>
+          <span id="count" class="muted"></span>
+        </div>
+
+        <ul id="tasks" class="tasks"></ul>
+        <p id="empty" class="muted center" hidden>Задач поки немає — додайте першу.</p>
+        <div class="pager">
+          <button id="prev" class="ghost">← Назад</button>
+          <span id="page" class="muted"></span>
+          <button id="next" class="ghost">Далі →</button>
+        </div>
+      </div>
+
+      <div id="view-admin" hidden>
+        <div id="stats" class="stats"></div>
+        <table class="card table">
+          <thead><tr><th>#</th><th>Email</th><th>Роль</th><th>Задач</th><th>Зареєстрований</th></tr></thead>
+          <tbody id="users"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="muted">CloudTasks · <a href="/docs">API (Swagger)</a> · <span id="health">…</span></footer>
+  <script src="/app.js"></script>
+</body>
+</html>
