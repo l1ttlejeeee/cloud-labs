@@ -37,7 +37,8 @@ if code:
 for title, name in (("Збирання", "build.txt"), ("Образи", "images.txt"), ("Запуск (моноліт)", "startup-monolith.txt"),
                     ("Запуск (мікросервіси)", "startup-micro.txt"), ("Пам'ять у спокої (моноліт)", "stats-idle-monolith.txt"),
                     ("Пам'ять у спокої (мікросервіси)", "stats-idle-micro.txt"), ("Під навантаженням (моноліт)", "stats-load-monolith.txt"),
-                    ("Під навантаженням (мікросервіси)", "stats-load-micro.txt"), ("Відмова (моноліт)", "failure-monolith.txt"),
+                    ("Під навантаженням (мікросервіси)", "stats-load-micro.txt"), ("Перезапуски після навантаження (моноліт)", "restarts-monolith.txt"), ("Перезапуски після навантаження (мікросервіси)", "restarts-micro.txt"),
+                    ("Відмова (моноліт)", "failure-monolith.txt"),
                     ("Відмова (мікросервіси)", "failure-micro.txt"), ("Ізоляція даних", "isolation-micro.txt"),
                     ("Балансування tasks ×2", "scale-balance.txt"), ("Ресурси tasks ×2", "stats-scaled-micro.txt")):
     lines += ["", f"**{title}**", "", "```", text(name), "```"]

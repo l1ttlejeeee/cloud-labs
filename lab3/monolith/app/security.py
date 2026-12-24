@@ -5,6 +5,7 @@ import base64
 import hashlib
 import hmac
 import os
+import threading
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -18,11 +19,19 @@ from .models import Role, User
 # Параметри scrypt за рекомендаціями OWASP (N=2^17 надто повільно для 0,1 CPU безкоштовного тарифу).
 _N, _R, _P = 2**14, 8, 1
 _ALG = "HS256"
+# scrypt із такими параметрами займає ~16 МБ пам'яті на одне обчислення: обмежуємо кількість
+# одночасних обчислень, щоб сплеск входів не вичерпав ліміт пам'яті контейнера.
+_HASH_SLOTS = threading.BoundedSemaphore(int(os.getenv("HASH_CONCURRENCY", "4")))
+
+
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int, dklen: int) -> bytes:
+    with _HASH_SLOTS:
+        return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=dklen)
 
 
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
-    dk = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32)
+    dk = _scrypt(password, salt, _N, _R, _P, 32)
     b64 = lambda b: base64.b64encode(b).decode()  # noqa: E731
     return f"scrypt${_N}${_R}${_P}${b64(salt)}${b64(dk)}"
 
@@ -33,8 +42,7 @@ def verify_password(password: str, stored: str) -> bool:
         if algo != "scrypt":
             return False
         expected = base64.b64decode(dk)
-        actual = hashlib.scrypt(password.encode(), salt=base64.b64decode(salt),
-                                n=int(n), r=int(r), p=int(p), dklen=len(expected))
+        actual = _scrypt(password, base64.b64decode(salt), int(n), int(r), int(p), len(expected))
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(actual, expected)

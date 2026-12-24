@@ -20,12 +20,15 @@ k6run() {  # $1 — URL, $2 — мітка, далі — додаткові -e
   local url=$1 label=$2; shift 2
   if command -v k6 >/dev/null; then
     K6_NO_USAGE_REPORT=true k6 run -q -e BASE_URL="$url" -e LABEL="$label" -e VUS="$VUS" -e DURATION="$DURATION" \
-      -e BENCH_PASSWORD="$BENCH_PASSWORD" -e OUT_DIR="$OUT" "$@" bench/k6.js | tee "$OUT/$label.txt"
+      -e BENCH_PASSWORD="$BENCH_PASSWORD" -e OUT_DIR="$OUT" "$@" bench/k6.js | tee "$OUT/$label.txt" || true   # перевищені пороги k6 — це результат, а не збій скрипта
   else
     docker run --rm --network host -u "$(id -u)" -v "$PWD:/w" -w /w -e K6_NO_USAGE_REPORT=true grafana/k6:latest \
       run -q -e BASE_URL="$url" -e LABEL="$label" -e VUS="$VUS" -e DURATION="$DURATION" \
-      -e BENCH_PASSWORD="$BENCH_PASSWORD" -e OUT_DIR="$OUT" "$@" bench/k6.js | tee "$OUT/$label.txt"
+      -e BENCH_PASSWORD="$BENCH_PASSWORD" -e OUT_DIR="$OUT" "$@" bench/k6.js | tee "$OUT/$label.txt" || true
   fi
+}
+health_after() {  # перезапуски та OOM контейнерів проєкту $1 після навантаження
+  docker ps -aq --filter "name=^$1-" | xargs docker inspect -f '{{.Name}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' | sed 's#^/##'
 }
 wait_ok() {  # чекає 200 від URL, друкує час очікування
   local url=$1 t0; t0=$(now)
@@ -33,7 +36,7 @@ wait_ok() {  # чекає 200 від URL, друкує час очікуванн
   python3 -c "print(round($(now)-$t0,1))"
 }
 stats() {  # знімок пам'яті та CPU контейнерів проєкту $1
-  docker stats --no-stream --format '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' | grep "^$1-" || true
+  docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' | grep -E "^(NAME|$1-)" || true
 }
 
 step "Обсяг коду"
@@ -67,8 +70,8 @@ t0=$(now); $MONO up -d --quiet-pull; s=$(wait_ok "$MONO_URL/health"); t=$(python
 echo "startup_s monolith=$t" | tee "$OUT/startup-monolith.txt"; $MONO ps
 sleep 3; stats cloudtasks-mono | tee "$OUT/stats-idle-monolith.txt"
 step "Моноліт: навантаження"
-( sleep $(( (DURATION + 2) * 5 + DURATION / 2 )); stats cloudtasks-mono > "$OUT/stats-load-monolith.txt" ) &
-k6run "$MONO_URL" monolith; wait
+( sleep $(( (DURATION + 2) * 4 + DURATION / 2 )); stats cloudtasks-mono > "$OUT/stats-load-monolith.txt" ) &
+k6run "$MONO_URL" monolith; wait; health_after cloudtasks-mono | tee "$OUT/restarts-monolith.txt"
 step "Моноліт: відмова процесу застосунку"
 { $MONO stop app >/dev/null 2>&1
   echo "health=$(code "$MONO_URL/health") login=$(code -X POST "$MONO_URL/api/auth/login") tasks=$(code "$MONO_URL/api/tasks")"
@@ -81,8 +84,8 @@ t0=$(now); $MICRO up -d --quiet-pull; s=$(wait_ok "$MICRO_URL/health"); t=$(pyth
 echo "startup_s microservices=$t" | tee "$OUT/startup-micro.txt"; $MICRO ps
 sleep 3; stats cloudtasks-micro | tee "$OUT/stats-idle-micro.txt"
 step "Мікросервіси: навантаження"
-( sleep $(( (DURATION + 2) * 5 + DURATION / 2 )); stats cloudtasks-micro > "$OUT/stats-load-micro.txt" ) &
-k6run "$MICRO_URL" microservices; wait
+( sleep $(( (DURATION + 2) * 4 + DURATION / 2 )); stats cloudtasks-micro > "$OUT/stats-load-micro.txt" ) &
+k6run "$MICRO_URL" microservices; wait; health_after cloudtasks-micro | tee "$OUT/restarts-micro.txt"
 
 step "Мікросервіси: ізоляція даних між сервісами"
 { echo -n "tasks_svc читає auth.users: "
@@ -107,7 +110,7 @@ step "Мікросервіси: масштабування лише tasks-servic
 $MICRO up -d --no-recreate --scale tasks=2 tasks >/dev/null 2>&1; wait_ok "$MICRO_URL/health/tasks" >/dev/null
 docker compose -f compose.micro.yaml restart gateway >/dev/null 2>&1; wait_ok "$MICRO_URL/health" >/dev/null   # nginx перечитує DNS
 for _ in $(seq 1 6); do curl -s -D- -o /dev/null -H "$(auth_hdr "$U")" "$MICRO_URL/api/tasks" | grep -i x-served-by; done | tee "$OUT/scale-balance.txt"
-k6run "$MICRO_URL" microservices-tasks-x2 -e SCENARIOS=list,get,create,mixed
+k6run "$MICRO_URL" microservices-tasks-x2 -e SCENARIOS=list,get,create,mixed,login
 stats cloudtasks-micro | tee "$OUT/stats-scaled-micro.txt"
 $MICRO down -v >/dev/null 2>&1
 

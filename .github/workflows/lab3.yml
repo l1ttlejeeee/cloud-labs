@@ -67,7 +67,8 @@ jobs:
 
   cloud:
     name: навантаження на Render
-    if: ${{ inputs.cloud }}
+    # Ручний запуск або коміт із позначкою [cloud-bench] у повідомленні.
+    if: ${{ inputs.cloud || contains(github.event.head_commit.message, '[cloud-bench]') }}
     runs-on: ubuntu-latest
     defaults:
       run: {working-directory: lab3}
@@ -87,13 +88,14 @@ jobs:
           done
       - name: k6
         env:
-          BENCH_PASSWORD: ${{ secrets.BENCH_PASSWORD }}
           K6_NO_USAGE_REPORT: "true"
         run: |
+          # Тестові облікові записи з випадковим паролем на кожен запуск.
+          export BENCH_PASSWORD=$(openssl rand -hex 16)
           mkdir -p results
           for pair in "$MONO cloud-monolith" "$MICRO cloud-microservices"; do
             set -- $pair
-            k6 run -q -e BASE_URL=$1 -e LABEL=$2 -e VUS=5 -e DURATION=20 -e OUT_DIR=results bench/k6.js
+            k6 run -q -e BASE_URL=$1 -e LABEL=$2 -e VUS=5 -e DURATION=20 -e OUT_DIR=results -e BENCH_PASSWORD=$BENCH_PASSWORD bench/k6.js
           done
       - uses: actions/upload-artifact@v4
         if: always()

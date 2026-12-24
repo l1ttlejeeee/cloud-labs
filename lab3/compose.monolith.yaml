@@ -33,6 +33,7 @@ services:
       resources:
         limits: {cpus: "1.0", memory: 512M}
     read_only: true
+    restart: unless-stopped
     tmpfs: [/tmp]
     networks: [backend, frontend]
 

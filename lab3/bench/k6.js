@@ -2,13 +2,13 @@
 // обидві версії мають той самий публічний API.
 //   k6 run -e BASE_URL=http://localhost:8081 -e LABEL=monolith bench/k6.js
 import http from "k6/http";
-import { check } from "k6";
+import { check, sleep } from "k6";
 
 const BASE = __ENV.BASE_URL || "http://localhost:8081";
 const LABEL = __ENV.LABEL || "run";
 const VUS = Number(__ENV.VUS || 20);
 const DUR = Number(__ENV.DURATION || 20);           // секунд на сценарій
-const ONLY = (__ENV.SCENARIOS || "list,get,create,stats,login,mixed").split(",");
+const ONLY = (__ENV.SCENARIOS || "list,get,create,stats,mixed,login").split(",");
 const ADMIN_EMAIL = __ENV.ADMIN_EMAIL || "admin@cloudtasks.dev";
 const PASSWORD = __ENV.BENCH_PASSWORD;              // тестовий пароль, генерується скриптом запуску
 
@@ -39,7 +39,9 @@ function account(email) {
 export function setup() {
   if (!PASSWORD) throw new Error("BENCH_PASSWORD is required");
   const user = account(`bench-${Date.now()}@example.com`);
-  const admin = account(ADMIN_EMAIL);
+  // Адміністратор: якщо його вже зареєстровано з іншим паролем — сценарій stats пропускається.
+  let admin = null;
+  try { admin = account(ADMIN_EMAIL); } catch (e) { console.warn(`admin unavailable, stats skipped: ${e}`); }
   const ids = [];
   for (let i = 0; i < 30; i++) {
     const r = http.post(`${BASE}/api/tasks`, JSON.stringify({ title: `Задача ${i}`, priority: ["low", "medium", "high"][i % 3] }), json(null, user));
@@ -64,6 +66,7 @@ export function create(d) {
 }
 // Агрегація даних обох доменів: у мікросервісах — auth → tasks (міжсервісний виклик).
 export function stats(d) {
+  if (!d.admin) { sleep(1); return; }
   check(http.get(`${BASE}/api/admin/stats`, json(null, d.admin)), { "stats 200": (r) => r.status === 200 });
 }
 // Вхід: CPU-важке хешування scrypt.
@@ -74,7 +77,7 @@ export function login(d) {
 // Змішане навантаження: 70% читання списку, 20% запис, 10% статистика.
 export function mixed(d) {
   const x = Math.random();
-  if (x < 0.7) list(d); else if (x < 0.9) create(d); else stats(d);
+  if (x < 0.7 || (x >= 0.9 && !d.admin)) list(d); else if (x < 0.9) create(d); else stats(d);
 }
 
 export function handleSummary(data) {
