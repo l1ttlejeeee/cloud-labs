@@ -5,7 +5,9 @@ COPY requirements.txt .
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 
 FROM python:3.13-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
+# MALLOC_MMAP_THRESHOLD_: великі блоки (буфер scrypt ~16 МБ) виділяються через mmap і одразу
+# повертаються ОС; інакше glibc тримає їх в арені кожного потоку і процес виходить за ліміт пам'яті.
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000 MALLOC_MMAP_THRESHOLD_=1048576
 WORKDIR /app
 RUN --mount=type=bind,from=build,source=/wheels,target=/wheels \
     pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* \

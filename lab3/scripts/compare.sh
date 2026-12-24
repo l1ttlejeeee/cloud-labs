@@ -86,11 +86,12 @@ sleep 3; stats cloudtasks-micro | tee "$OUT/stats-idle-micro.txt"
 step "Мікросервіси: навантаження"
 ( sleep $(( (DURATION + 2) * 4 + DURATION / 2 )); stats cloudtasks-micro > "$OUT/stats-load-micro.txt" ) &
 k6run "$MICRO_URL" microservices; wait; health_after cloudtasks-micro | tee "$OUT/restarts-micro.txt"
+$MICRO logs --tail 15 auth tasks > "$OUT/logs-micro.txt" 2>&1 || true
 
 step "Мікросервіси: ізоляція даних між сервісами"
 { echo -n "tasks_svc читає auth.users: "
   $MICRO exec -T -e PGPASSWORD="$TASKS_DB_PASSWORD" db psql -h 127.0.0.1 -U tasks_svc -d "${POSTGRES_DB:-cloudtasks}" \
-    -tAc 'select count(*) from auth.users' 2>&1 | tail -1
+    -tAc 'select count(*) from auth.users' 2>&1 | grep -m1 ERROR || true
   echo "через шлюз /internal/stats: $(code "$MICRO_URL/internal/stats")"
 } | tee "$OUT/isolation-micro.txt"
 
