@@ -41,6 +41,7 @@ services:
   # Одноразовий контейнер: створює схему БД і завершується.
   migrate:
     build: ./api
+    image: cloudtasks-api:2.0.0
     command: ["python", "-m", "app.migrate"]
     environment: *api-env
     depends_on:

@@ -10,9 +10,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=8000
 WORKDIR /app
-COPY --from=build /wheels /wheels
-RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* \
- && rm -rf /wheels \
+# Колеса підключаються лише на час RUN (bind mount) і не потрапляють у шари образу.
+RUN --mount=type=bind,from=build,source=/wheels,target=/wheels \
+    pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* \
  && useradd --system --uid 10001 --no-create-home appuser
 COPY app ./app
 USER appuser
