@@ -1,0 +1,56 @@
+# Шаблон конфігурації nginx. Офіційний образ nginx підставляє змінні середовища
+# (${PORT}, ${API_UPSTREAM}) під час запуску контейнера; змінні nginx ($host тощо) не чіпає.
+
+# Обмеження частоти запитів до автентифікації: 30 за хвилину з однієї IP-адреси (сплеск до 10).
+limit_req_zone $binary_remote_addr zone=auth:10m rate=30r/m;
+
+# Протокол, з яким прийшов клієнт (у хмарі TLS завершує балансувальник Render).
+map $http_x_forwarded_proto $fwd_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+upstream api {
+    # Docker DNS повертає адреси всіх реплік сервісу api — nginx розподіляє
+    # запити між ними по черзі (round-robin).
+    server ${API_UPSTREAM_HOST};
+    keepalive 16;
+}
+
+server {
+    listen ${PORT};
+    server_tokens off;
+    root /usr/share/nginx/html;
+    client_max_body_size 64k;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # ^~ — щоб цей префікс мав пріоритет над регулярним виразом нижче.
+    location ^~ /api/auth/ {
+        limit_req zone=auth burst=10 nodelay;
+        limit_req_status 429;
+        proxy_pass ${API_SCHEME}://api;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+
+    location ~ ^/(api/|health$|docs$|openapi\.json$) {
+        proxy_pass ${API_SCHEME}://api;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        expires 5m;
+    }
+}
