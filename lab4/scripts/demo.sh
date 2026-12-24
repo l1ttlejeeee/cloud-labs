@@ -117,9 +117,11 @@ kubectl -n monitoring port-forward "svc/$psvc" 9090:9090 >/dev/null 2>&1 & PF=$!
 sleep 3
 q() { python3 scripts/promq.py "$1" || true; }
 { echo "Цілі збору метрик (up):"; q "up{namespace=\"$NS\"}"
-  echo "Усього запитів за сервісом:"; q "sum by (service) (http_requests_total{namespace=\"$NS\"})"
+  echo "Запитів за останні 20 хв за сервісом:"; q "sum by (service) (increase(http_requests_total{namespace=\"$NS\"}[20m]))"
   echo "Максимум подів tasks за 20 хв:"; q "max_over_time(kube_horizontalpodautoscaler_status_current_replicas{namespace=\"$NS\",horizontalpodautoscaler=\"tasks\"}[20m])"
 } | tee "$OUT/prometheus.txt"
+python3 scripts/prom_export.py "$OUT/prom-load.json" "$T_LOAD_FROM" "$T_LOAD_TO" || true
+python3 scripts/prom_export.py "$OUT/prom-rollout.json" "$T_ROLL_FROM" "$T_ROLL_TO" || true
 kill $PF 2>/dev/null || true
 
 step "Скриншоти Grafana"

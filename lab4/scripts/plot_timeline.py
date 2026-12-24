@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 rows = list(csv.DictReader(open(sys.argv[1])))
-num = lambda v: float(v) if v not in ("", None) else None  # noqa: E731
+num = lambda v: float(v) if v not in ("", None, "0") else None  # noqa: E731  (0 — HPA ще без метрик)
 t = [int(r["t_s"]) for r in rows]
 fig, (a0, a1, a2) = plt.subplots(3, 1, figsize=(9, 6.8), dpi=160, sharex=True, gridspec_kw={"height_ratios": [1, 1.6, 1.6]})
 # Заданий темп k6 (bench/load.js, MODE=ramp): (тривалість етапу, цільовий темп)
