@@ -1,0 +1,93 @@
+# Render Blueprint ЛР 3: монолітна і мікросервісна версії CloudTasks.
+# Обидві використовують PostgreSQL із ЛР 1 (cloudtasks-db), кожна — у власних схемах.
+# DATABASE_URL (Internal Database URL бази cloudtasks-db) вводиться під час створення Blueprint.
+envVarGroups:
+  - name: cloudtasks-lab3-micro
+    envVars:
+      - key: JWT_SECRET          # спільний для auth і tasks: tasks перевіряє токени сам
+        generateValue: true
+      - key: INTERNAL_TOKEN      # для внутрішніх запитів auth → tasks
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@cloudtasks.dev
+
+services:
+  # ---------------- моноліт
+  - type: web
+    name: cloudtasks-uchenyk-mono
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./lab3
+    dockerfilePath: ./lab3/monolith/Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SCHEMA
+        value: lab3_mono
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@cloudtasks.dev
+
+  # ---------------- мікросервіси
+  - type: web
+    name: cloudtasks-uchenyk-gw
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./lab3
+    dockerfilePath: ./lab3/services/gateway/Dockerfile
+    healthCheckPath: /nginx-health
+    autoDeployTrigger: commit
+    envVars:
+      # Безкоштовні сервіси Render не приймають трафік приватної мережі,
+      # тому шлюз звертається до сервісів за їхніми публічними HTTPS-адресами.
+      - key: UPSTREAM_SCHEME
+        value: https
+      - key: AUTH_UPSTREAM
+        value: cloudtasks-uchenyk-auth.onrender.com:443
+      - key: AUTH_HOST
+        value: cloudtasks-uchenyk-auth.onrender.com
+      - key: TASKS_UPSTREAM
+        value: cloudtasks-uchenyk-tasks.onrender.com:443
+      - key: TASKS_HOST
+        value: cloudtasks-uchenyk-tasks.onrender.com
+
+  - type: web
+    name: cloudtasks-uchenyk-auth
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./lab3/services/auth
+    dockerfilePath: ./lab3/services/auth/Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SCHEMA
+        value: lab3_auth
+      - key: TASKS_URL
+        value: https://cloudtasks-uchenyk-tasks.onrender.com
+      - key: TASKS_TIMEOUT
+        value: "60"
+      - fromGroup: cloudtasks-lab3-micro
+
+  - type: web
+    name: cloudtasks-uchenyk-tasks
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerContext: ./lab3/services/tasks
+    dockerfilePath: ./lab3/services/tasks/Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SCHEMA
+        value: lab3_tasks
+      - fromGroup: cloudtasks-lab3-micro
