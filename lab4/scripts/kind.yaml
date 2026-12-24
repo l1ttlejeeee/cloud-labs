@@ -1,0 +1,8 @@
+# Кластер kind з одного вузла; NodePort шлюзу і Grafana прокинуто на порти машини.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - {containerPort: 30080, hostPort: 8080}   # API-шлюз CloudTasks
+      - {containerPort: 30300, hostPort: 3000}   # Grafana

@@ -1,0 +1,51 @@
+# ЛР 4: Kubernetes (kind) + HPA + Prometheus/Grafana (Helm) + оновлення без простою.
+# Результати (таблиці, графіки, скриншоти Grafana) публікуються в гілку lab4-results.
+name: lab4-kubernetes
+
+on:
+  push:
+    paths: ["lab4/**", "lab3/services/**", ".github/workflows/lab4.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  kubernetes:
+    name: kind + HPA + Prometheus/Grafana
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run: {working-directory: lab4}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: helm/kind-action@v1
+        with: {install_only: true}
+      - uses: azure/setup-helm@v4
+      - uses: grafana/setup-k6-action@v1
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - name: Playwright і matplotlib
+        run: |
+          pip install -q playwright matplotlib
+          python -m playwright install --with-deps chromium > /dev/null
+      - name: Версії інструментів
+        run: |
+          kind version; kubectl version --client; helm version --short; k6 version; nproc; free -m
+      - name: demo.sh
+        run: ./scripts/demo.sh
+      - name: Діагностика
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl -n cloudtasks describe pods | tail -80 || true
+          kubectl -n cloudtasks logs deploy/auth --tail 40 || true
+      - name: Публікація результатів у гілку lab4-results
+        if: always()
+        run: |
+          [ -d results ] || exit 0
+          cd results
+          git init -q && git checkout -q -b lab4-results && git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "lab4 results, run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" lab4-results

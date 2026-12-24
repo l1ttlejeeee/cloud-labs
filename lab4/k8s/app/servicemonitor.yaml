@@ -1,0 +1,13 @@
+# Prometheus Operator збирає /metrics з усіх сервісів із міткою metrics: "true".
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cloudtasks
+  labels: {release: monitoring}
+spec:
+  selector:
+    matchLabels: {metrics: "true"}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 5s

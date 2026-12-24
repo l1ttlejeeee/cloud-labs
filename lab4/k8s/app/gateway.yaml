@@ -1,0 +1,35 @@
+# API-шлюз: образ із ЛР 3, конфігурація маршрутизації — з ConfigMap.
+# NodePort 30080 прокинуто на порт 8080 машини (див. scripts/kind.yaml).
+apiVersion: v1
+kind: Service
+metadata: {name: gateway}
+spec:
+  type: NodePort
+  selector: {app: gateway}
+  ports: [{port: 8080, targetPort: 8080, nodePort: 30080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gateway}}
+  template:
+    metadata: {labels: {app: gateway}}
+    spec:
+      containers:
+        - name: nginx
+          image: cloudtasks-gateway:3.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /nginx-health, port: 8080}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 100m, memory: 32Mi}
+            limits: {cpu: "1", memory: 128Mi}
+          volumeMounts:
+            - {name: templates, mountPath: /etc/nginx/templates/default.conf.template, subPath: default.conf.template}
+      volumes:
+        - name: templates
+          configMap: {name: gateway-templates}

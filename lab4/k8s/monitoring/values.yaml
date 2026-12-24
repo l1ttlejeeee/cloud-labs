@@ -1,0 +1,25 @@
+# Значення для Helm-чарту prometheus-community/kube-prometheus-stack
+# (Prometheus Operator, Prometheus, Grafana, kube-state-metrics).
+alertmanager: {enabled: false}
+defaultRules: {create: false}
+nodeExporter: {enabled: false}
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 5s
+    evaluationInterval: 15s
+    # Підхоплювати ServiceMonitor з будь-яких просторів імен і з будь-якими мітками.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    retention: 1d
+    resources:
+      requests: {cpu: 200m, memory: 400Mi}
+grafana:
+  service: {type: NodePort, nodePort: 30300}
+  grafana.ini:
+    auth.anonymous: {enabled: true, org_role: Viewer}
+  sidecar:
+    dashboards: {enabled: true, label: grafana_dashboard, searchNamespace: ALL}

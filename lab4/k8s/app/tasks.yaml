@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tasks
+  labels: {app: tasks, metrics: "true"}
+spec:
+  selector: {app: tasks}
+  ports: [{name: http, port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: tasks}
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # оновлення без зменшення кількості робочих подів
+  selector: {matchLabels: {app: tasks}}
+  template:
+    metadata: {labels: {app: tasks}}
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: tasks
+          image: cloudtasks-tasks:3.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: DB_SCHEMA, value: tasks}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: cloudtasks-secrets, key: TASKS_DATABASE_URL}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: cloudtasks-secrets, key: JWT_SECRET}}
+            - name: INTERNAL_TOKEN
+              valueFrom: {secretKeyRef: {name: cloudtasks-secrets, key: INTERNAL_TOKEN}}
+            - name: INSTANCE_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            # Під встигає зникнути з балансування до того, як процес отримає SIGTERM.
+            preStop: {exec: {command: ["sleep", "5"]}}
+          resources:
+            requests: {cpu: 200m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 10001}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]

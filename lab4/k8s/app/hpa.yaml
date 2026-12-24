@@ -1,0 +1,34 @@
+# Автомасштабування за завантаженням CPU (метрики — metrics-server).
+# Ціль — 60% від запиту CPU (requests.cpu = 200m), тобто ~120m на под.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: tasks}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: tasks}
+  minReplicas: 1
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 60}}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{type: Pods, value: 2, periodSeconds: 15}]
+    scaleDown:
+      # За замовчуванням 300 с; скорочено, щоб у демонстрації було видно і зменшення.
+      stabilizationWindowSeconds: 60
+      policies: [{type: Pods, value: 1, periodSeconds: 20}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: auth}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: auth}
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 60}}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60

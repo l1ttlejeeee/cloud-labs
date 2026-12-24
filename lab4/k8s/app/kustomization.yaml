@@ -1,0 +1,24 @@
+# kubectl apply -k lab4/k8s/app
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cloudtasks
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - auth.yaml
+  - tasks.yaml
+  - gateway.yaml
+  - hpa.yaml
+  - servicemonitor.yaml
+configMapGenerator:
+  - name: db-init
+    files: [10-service-roles.sh]
+  - name: gateway-templates
+    files: [default.conf.template=gateway.conf.template]
+secretGenerator:
+  # secrets.env не зберігається в git: його створює scripts/demo.sh з випадковими значеннями.
+  - name: cloudtasks-secrets
+    envs: [secrets.env]
+labels:
+  - pairs: {app.kubernetes.io/part-of: cloudtasks}
+    includeSelectors: false
